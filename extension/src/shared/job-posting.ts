@@ -1,5 +1,3 @@
-export type HeldDescription = { url: string; title: string; text: string; savedAt: number };
-
 type Posting = { title: string; company: string; location: string; description: string };
 
 const MIN_DESCRIPTION = 200;
@@ -75,24 +73,10 @@ export function readJobPosting(blocks: string[]): Posting | null {
   return null;
 }
 
-export function describeHeld(posting: Posting | null, pageText: string) {
+export function pageDescription(posting: Posting | null, pageText: string) {
   if (!posting || posting.description.length < MIN_DESCRIPTION) {
     return pageText;
   }
 
   return [posting.title, posting.company, posting.location, "", posting.description].filter((line, index) => line || index === 3).join("\n");
-}
-
-export function heldLabel(held: HeldDescription, now = Date.now()) {
-  const minutes = Math.max(0, Math.round((now - held.savedAt) / 60_000));
-  const age = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
-  let host = "";
-
-  try {
-    host = new URL(held.url).hostname.replace(/^www\./, "");
-  } catch {
-    host = "";
-  }
-
-  return `${held.title || "Job description"}${host ? ` · ${host}` : ""} · saved ${age}`;
 }

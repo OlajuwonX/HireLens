@@ -118,3 +118,27 @@ describe("boostApplication", () => {
     expect(await boostApplication(worker, "app-1")).toMatchObject({ ok: false, limited: false });
   });
 });
+
+describe("boostApplication with a relayed answer", () => {
+  const runner = { provider: { analyzeApplication: vi.fn() } as never, unmetered: true };
+
+  it("passes the relay through without touching the daily allowance", async () => {
+    scores(row(70), row(88));
+    mocks.analyzeOwnedApplication.mockResolvedValue({ ok: true, value: { publicId: "app-1", optimization: "IMPROVED" } });
+
+    const result = await boostApplication(worker, "app-1", { runner, expectedStep: "refine" });
+
+    expect(result).toMatchObject({ ok: true, score: 88 });
+    expect(mocks.analyzeOwnedApplication).toHaveBeenCalledWith({ userId: "user-1", publicId: "app-1", runner });
+  });
+
+  it("refuses an answer written for a different step", async () => {
+    scores(row(null, { analyzed: false }));
+
+    const result = await boostApplication(worker, "app-1", { runner, expectedStep: "refine" });
+
+    expect(result).toMatchObject({ ok: false, limited: false });
+    expect(mocks.ensureApplicationAnalysis).not.toHaveBeenCalled();
+    expect(mocks.analyzeOwnedApplication).not.toHaveBeenCalled();
+  });
+});

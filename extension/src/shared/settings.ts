@@ -1,8 +1,8 @@
 export type Writer = "gemini" | "claude";
 
-export type Settings = { improveResume: boolean; writeAnswers: boolean; writer: Writer };
+export type Settings = { writeAnswers: boolean; writer: Writer };
 
-export const DEFAULT_SETTINGS: Settings = { improveResume: true, writeAnswers: true, writer: "gemini" };
+export const DEFAULT_SETTINGS: Settings = { writeAnswers: true, writer: "gemini" };
 
 const KEY = "settings";
 

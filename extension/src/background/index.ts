@@ -1,9 +1,11 @@
 import { readConnection, saveConnection } from "../shared/connection";
-import { readHeld, releaseHeld } from "../shared/held";
+import { isRunning, readImprove } from "../shared/improve-state";
 import { fail, ok } from "../shared/messages";
-import type { Connection, Reply, Request } from "../shared/types";
+import type { Connection, PageJob, Reply, Request } from "../shared/types";
 import { answerWithClaude, helperStatus } from "./claude";
-import { boostResume, checkConnection, fetchFillData, fetchPdf, importJob, reportApplied, writeAnswers } from "./api";
+import { runImprove } from "./improve-job";
+import { checkConnection, fetchFillData, fetchPdf, reportApplied, writeAnswers } from "./api";
+import { recentImproveFor } from "./recent-improve";
 
 async function withConnection<T>(run: (connection: Connection) => Promise<T>): Promise<Reply<T>> {
   const connection = await readConnection();
@@ -35,29 +37,40 @@ async function acceptConnection(connection: Connection, sender: chrome.runtime.M
   return ok(true);
 }
 
+async function startImprove(page: PageJob): Promise<Reply<boolean>> {
+  const connection = await readConnection();
+
+  if (!connection) {
+    return fail("Connect the HireLens extension to your account first.");
+  }
+
+  if (isRunning(await readImprove())) {
+    return fail("HireLens is still improving your resume for another job. Wait for it to finish.");
+  }
+
+  void runImprove(connection, page);
+
+  return ok(true);
+}
+
 async function handle(request: Request, sender: chrome.runtime.MessageSender): Promise<Reply<unknown>> {
   switch (request.type) {
     case "fill-data":
-      return withConnection((connection) => fetchFillData(connection, request.url));
+      return withConnection(async (connection) =>
+        fetchFillData(connection, request.url, recentImproveFor(await readImprove(), { url: request.url, text: request.text })),
+      );
     case "pdf":
       return withConnection((connection) => fetchPdf(connection, request.path));
     case "applied":
       return withConnection((connection) => reportApplied(connection, request.applicationPublicId));
-    case "boost":
-      return withConnection((connection) => boostResume(connection, request.applicationPublicId));
-    case "import":
-      return withConnection((connection) => importJob(connection, request.page));
     case "answers":
       return withConnection((connection) => writeAnswers(connection, request.body));
     case "claude-answers":
       return withConnection((connection) => answerWithClaude(connection, request.body));
     case "claude-status":
       return ok(await helperStatus());
-    case "held":
-      return ok(await readHeld());
-    case "release":
-      await releaseHeld();
-      return ok(true);
+    case "improve":
+      return startImprove(request.page);
     case "save-connection":
       return acceptConnection(request.connection, sender);
     default:

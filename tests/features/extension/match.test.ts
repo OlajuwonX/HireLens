@@ -10,11 +10,11 @@ describe("needsBoost", () => {
 });
 
 describe("nextBoostStep", () => {
-  it("analyzes first, then refines until the resume reaches 90%", () => {
+  it("analyzes first, then refines until the resume reaches 85%", () => {
     expect(nextBoostStep({ analyzed: false, score: null })).toBe("analyze");
     expect(nextBoostStep({ analyzed: true, score: 72 })).toBe("refine");
-    expect(nextBoostStep({ analyzed: true, score: 89 })).toBe("refine");
-    expect(nextBoostStep({ analyzed: true, score: 90 })).toBe("done");
+    expect(nextBoostStep({ analyzed: true, score: 84 })).toBe("refine");
+    expect(nextBoostStep({ analyzed: true, score: 85 })).toBe("done");
   });
 });
 
@@ -28,8 +28,9 @@ describe("boostFinished", () => {
     expect(boostFinished({ score: 70, previous: null, stuck: false })).toBe(false);
   });
 
-  it("keeps refining while the score still rises", () => {
-    expect(boostFinished({ score: 86, previous: 78, stuck: false })).toBe(false);
+  it("keeps refining while the score still rises below 85%", () => {
+    expect(boostFinished({ score: 83, previous: 78, stuck: false })).toBe(false);
+    expect(boostFinished({ score: 86, previous: 78, stuck: false })).toBe(true);
   });
 
   it("stops when a pass cannot honestly improve the resume", () => {

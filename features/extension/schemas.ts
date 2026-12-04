@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const fillRequestSchema = z.object({ url: z.url().max(4096) });
+export const fillRequestSchema = z.object({ url: z.url().max(4096), fallbackApplicationPublicId: z.uuid().optional() });
 
 export const applicationRefSchema = z.object({ applicationPublicId: z.uuid() });
 
@@ -14,6 +14,12 @@ export const importPageSchema = z.object({
 });
 
 export const boostRequestSchema = applicationRefSchema;
+
+export const relaySubmitSchema = z.object({
+  applicationPublicId: z.uuid(),
+  step: z.enum(["analyze", "refine"]),
+  text: z.string().trim().min(2).max(400_000),
+});
 
 export const formQuestionSchema = z.object({
   id: z.string().min(1).max(200),

@@ -4,6 +4,23 @@ export function inspectDocument(): FormField[] {
   const SKIP = new Set(["hidden", "submit", "button", "reset", "image", "search"]);
   const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
 
+  const UPLOAD_HINT = /^(choose (a )?file|drag|drop|browse|upload( file)?$|or\b|no file)/i;
+
+  const nearbyText = (element: HTMLElement) => {
+    let node = element.parentElement;
+
+    for (let depth = 0; node && depth < 3; depth += 1, node = node.parentElement) {
+      const line = (node.innerText ?? "")
+        .split("\n")
+        .map(clean)
+        .find((text) => text && !UPLOAD_HINT.test(text));
+
+      if (line) return line.slice(0, 200);
+    }
+
+    return "";
+  };
+
   const labelFor = (element: HTMLElement) => {
     const id = element.getAttribute("id");
     const explicit = id ? document.querySelector(`label[for="${CSS.escape(id)}"]`) : null;
@@ -20,7 +37,8 @@ export function inspectDocument(): FormField[] {
         element.getAttribute("aria-label") ||
         (labelledBy ? document.getElementById(labelledBy)?.textContent : "") ||
         wrapping?.textContent ||
-        element.getAttribute("placeholder"),
+        element.getAttribute("placeholder") ||
+        nearbyText(element),
     );
   };
 
@@ -28,8 +46,17 @@ export function inspectDocument(): FormField[] {
     const id = element.getAttribute("id");
     const name = element.getAttribute("name");
 
-    return id ? `#${CSS.escape(id)}` : name ? `[name="${CSS.escape(name)}"]` : null;
+    if (id) return `#${CSS.escape(id)}`;
+    if (name && document.querySelectorAll(`[name="${CSS.escape(name)}"]`).length === 1) return `[name="${CSS.escape(name)}"]`;
+
+    const tag = element.getAttribute("data-hirelens-field") ?? String(tagged++);
+
+    element.setAttribute("data-hirelens-field", tag);
+
+    return `[data-hirelens-field="${tag}"]`;
   };
+
+  let tagged = document.querySelectorAll("[data-hirelens-field]").length;
 
   const seenRadios = new Set<string>();
   const fields: FormField[] = [];
@@ -75,5 +102,44 @@ export function inspectDocument(): FormField[] {
     });
   }
 
-  return fields;
+  const choiceText = (element: Element) => clean(element.getAttribute("aria-label") || element.textContent);
+  const yesNoButtons = (container: Element) => {
+    const buttons = Array.from(container.children).filter((child) => child.tagName === "BUTTON");
+
+    return buttons.length === 2 && buttons.every((button) => /^(yes|no)$/i.test(choiceText(button)));
+  };
+  const ariaGroups = Array.from(document.querySelectorAll<HTMLElement>('[role="radiogroup"]')).filter(
+    (group) => !group.querySelector('input[type="radio"]') && group.querySelector('[role="radio"]'),
+  );
+  const buttonGroups = Array.from(document.querySelectorAll<HTMLElement>("div, span, fieldset")).filter(
+    (group) => yesNoButtons(group) && !group.closest('[role="radiogroup"]'),
+  );
+
+  for (const group of [...ariaGroups, ...buttonGroups]) {
+    const labelledBy = group.getAttribute("aria-labelledby");
+    const label = clean(
+      group.getAttribute("aria-label") ||
+        (labelledBy ? document.getElementById(labelledBy)?.textContent : "") ||
+        group.closest("fieldset")?.querySelector("legend")?.textContent ||
+        nearbyText(group),
+    );
+    const choices = Array.from(group.querySelectorAll('[role="radio"], button'));
+
+    fields.push({
+      selector: selectorFor(group),
+      kind: "radio",
+      label: label.replace(/\s*\*\s*$/, ""),
+      required: group.getAttribute("aria-required") === "true" || /\*\s*$/.test(label),
+      options: choices.map(choiceText).filter(Boolean),
+    });
+  }
+
+  const placed = (field: FormField) => document.querySelector(field.selector);
+
+  return fields.sort((a, b) => {
+    const first = placed(a);
+    const second = placed(b);
+
+    return first && second && first !== second ? (first.compareDocumentPosition(second) & 4 ? -1 : 1) : 0;
+  });
 }

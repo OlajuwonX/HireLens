@@ -1,4 +1,6 @@
 import "server-only";
+
+import type { ApplicationIntelligenceProvider } from "@/lib/ai/types";
 import type { OptimizationOutcome } from "@/features/analyses/server/optimization-gate";
 import { formatDate } from "@/lib/format/when";
 
@@ -246,9 +248,12 @@ export async function changeApplicationStatus(input: {
   return { ok: true, value: { publicId: application.publicId } };
 }
 
+export type AnalysisRunner = { provider?: ApplicationIntelligenceProvider; unmetered?: boolean };
+
 export async function analyzeOwnedApplication(input: {
   userId: string;
   publicId: string;
+  runner?: AnalysisRunner;
 }): Promise<
   ApplicationResult<{ publicId: string; optimization: OptimizationOutcome }>
 > {
@@ -297,6 +302,7 @@ export async function analyzeOwnedApplication(input: {
     version,
     applicationId: row.application.id,
     regenerate: true,
+    ...input.runner,
   });
 
   if (!analysis.ok) {
@@ -336,6 +342,7 @@ export type EnsureAnalysisResult =
 export async function ensureApplicationAnalysis(input: {
   userId: string;
   publicId: string;
+  runner?: AnalysisRunner;
 }): Promise<EnsureAnalysisResult> {
   const row = await findApplicationRowForUser(input);
 
@@ -360,6 +367,7 @@ export async function ensureApplicationAnalysis(input: {
     job: row.job,
     version,
     applicationId: row.application.id,
+    ...input.runner,
   });
 
   if (!analysis.ok) {

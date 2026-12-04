@@ -1,7 +1,8 @@
-import type { AnswersBody, AnswersReply, BoostReply, Connection, FillData, ImportReply, PageJob } from "../shared/types";
+import type { AnswersBody, AnswersReply, BoostReply, Connection, FillData, ImportReply, PageJob, ReportReply } from "../shared/types";
 
 const QUICK_MS = 60_000;
 const AI_MS = 90_000;
+const RELAY_MS = 60_000;
 
 function headers(connection: Connection): Record<string, string> {
   return {
@@ -36,8 +37,8 @@ export async function checkConnection(connection: Connection) {
   await call(connection, "/api/worker/ping");
 }
 
-export async function fetchFillData(connection: Connection, url: string): Promise<FillData> {
-  return (await post(connection, "/api/extension/fill", { url })).json();
+export async function fetchFillData(connection: Connection, url: string, fallbackApplicationPublicId?: string): Promise<FillData> {
+  return (await post(connection, "/api/extension/fill", { url, fallbackApplicationPublicId })).json();
 }
 
 export async function fetchPdf(connection: Connection, path: string) {
@@ -76,4 +77,24 @@ export type AnswersPrompt = { ok: true; system: string; prompt: string } | { ok:
 
 export async function fetchAnswersPrompt(connection: Connection, body: AnswersBody): Promise<AnswersPrompt> {
   return (await post(connection, "/api/extension/answers/prompt", body)).json();
+}
+
+export type RelayPrompt =
+  | { ok: true; step: "analyze" | "refine"; system: string; prompt: string }
+  | { ok: true; step: "done"; score: number | null }
+  | { ok: false; message: string };
+
+export async function fetchRelayPrompt(connection: Connection, applicationPublicId: string): Promise<RelayPrompt> {
+  return (await post(connection, "/api/extension/analysis/prompt", { applicationPublicId })).json();
+}
+
+export async function submitRelay(
+  connection: Connection,
+  body: { applicationPublicId: string; step: "analyze" | "refine"; text: string },
+): Promise<BoostReply> {
+  return (await post(connection, "/api/extension/analysis/submit", body, RELAY_MS)).json();
+}
+
+export async function fetchReport(connection: Connection, applicationPublicId: string): Promise<ReportReply> {
+  return (await post(connection, "/api/extension/report", { applicationPublicId })).json();
 }

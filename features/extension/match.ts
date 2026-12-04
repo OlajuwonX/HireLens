@@ -1,5 +1,5 @@
 export const MATCH_FLOOR = 85;
-export const MATCH_TARGET = 90;
+export const MATCH_TARGET = MATCH_FLOOR;
 export const MAX_BOOST_STEPS = 3;
 
 export type BoostStep = "analyze" | "refine" | "done";

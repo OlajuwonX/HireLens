@@ -147,7 +147,7 @@ describe("importPageJob on a form page with no description", () => {
   it("refuses to save the form as the job description", async () => {
     const result = await importPageJob(worker, formPage);
 
-    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("Save description") });
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("Improve resume") });
     expect(mocks.extractJobPosting).not.toHaveBeenCalled();
     expect(mocks.saveJobOnly).not.toHaveBeenCalled();
   });

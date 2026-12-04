@@ -3,12 +3,13 @@ import { ask } from "../shared/messages";
 import type { Writer } from "../shared/settings";
 import type { AnswersBody, AnswersReply, FillData } from "../shared/types";
 import { fillValue, hasValue, markWritten } from "./dom-fill";
-import type { Progress } from "./link-job";
 import { readPageText } from "./page-text";
 import { openQuestions } from "./questions";
 
 const PAGE_LIMIT = 20_000;
 const asked = new Set<string>();
+
+export type Progress = (text: string) => void;
 
 export type Written = { written: number; notes: string[]; selectors: string[] };
 

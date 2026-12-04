@@ -7,6 +7,7 @@ export type MatchedApplication = { publicId: string; title: string; company: str
 
 export type FillData = {
   application: MatchedApplication | null;
+  linkedBy: "page" | "improve" | null;
   candidate: Candidate;
   answers: { question: string; answer: string }[];
   coverLetter: string | null;
@@ -41,6 +42,27 @@ export type AnswersReply = { ok: true; answers: { id: string; answer: string }[]
 
 export type PageJob = { url: string; title: string; text: string; formOnly?: boolean };
 
+export type ImproveReport = {
+  applicationPublicId: string;
+  title: string;
+  company: string;
+  analyzed: boolean;
+  score: number | null;
+  gaps: string[];
+  reasons: { problem: string; action: string }[];
+  tailored: boolean;
+  resumePath: string;
+  coverLetterPath: string | null;
+  openPath: string;
+};
+
+export type ReportReply = { ok: true; report: ImproveReport } | { ok: false; message: string };
+
+export type ImproveState =
+  | { status: "running"; step: string; startedAt: number }
+  | { status: "done"; report: ImproveReport; before: number | null; notes: string[]; pageUrl: string; finishedAt: number }
+  | { status: "failed"; message: string; finishedAt: number };
+
 export type MatchSummary = { before: number | null; after: number | null; gaps: string[] };
 
 export type FillSummary = {
@@ -52,25 +74,21 @@ export type FillSummary = {
   coverLetterAttached: boolean;
   application: MatchedApplication | null;
   tailored: boolean;
-  match: MatchSummary | null;
   notes: string[];
   checklist: CheckRow[];
 };
 
 export type Request =
-  | { type: "fill-data"; url: string }
+  | { type: "fill-data"; url: string; text: string }
   | { type: "pdf"; path: string }
   | { type: "applied"; applicationPublicId: string }
-  | { type: "boost"; applicationPublicId: string }
-  | { type: "import"; page: PageJob }
   | { type: "answers"; body: AnswersBody }
   | { type: "claude-answers"; body: AnswersBody }
   | { type: "claude-status" }
   | { type: "save-connection"; connection: Connection }
   | { type: "fill" }
   | { type: "capture" }
-  | { type: "held" }
-  | { type: "release" }
+  | { type: "improve"; page: PageJob }
   | { type: "ping" };
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; message: string };

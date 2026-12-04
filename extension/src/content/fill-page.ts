@@ -1,19 +1,15 @@
 import { inspectDocument } from "../../../local-worker/src/browser/dom-inspect";
 import { checkRow, type CheckStatus } from "../shared/checklist";
 import { readSettings } from "../shared/settings";
-import type { FillData, FillSummary, MatchSummary } from "../shared/types";
-import { writeOpenAnswers } from "./answers";
-import { ensureCoverLetter } from "./cover-letter";
+import type { FillSummary } from "../shared/types";
+import { writeOpenAnswers, type Progress } from "./answers";
 import { hasValue, highlight } from "./dom-fill";
-import { loadData } from "./fill-data";
-import { improveResume } from "./improve";
+import { loadData, reloadData } from "./fill-data";
+import { linkNote } from "./link-note";
 import { fillKnownFields } from "./known-fields";
-import { linkPageJob, type Progress } from "./link-job";
 
 const seen = new Set<string>();
 const RESUME_FAILED = "HireLens found the resume upload but could not attach the file. Please upload it yourself.";
-let improved = false;
-let linkTried = false;
 
 function isShown(element: Element) {
   return element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
@@ -33,30 +29,12 @@ export function unseenFields() {
   return visibleFields().filter((field) => !seen.has(field.selector));
 }
 
-async function prepare(progress: Progress, retryLink: boolean): Promise<{ fill: FillData; match: MatchSummary | null; notes: string[] }> {
-  const start = await loadData();
-  const settings = await readSettings();
-  const linked = linkTried && !retryLink ? { fill: start, notes: [] } : await linkPageJob(start, progress, countFields());
-
-  linkTried = true;
-
-  if (improved || !settings.improveResume) {
-    return { fill: linked.fill, match: null, notes: linked.notes };
-  }
-
-  improved = true;
-
-  return improveResume(linked, progress);
-}
-
 export async function fillPage(scope: "all" | "new" = "all", progress: Progress = () => undefined): Promise<FillSummary> {
-  const prepared = await prepare(progress, scope === "all");
+  const fill = await (scope === "all" ? reloadData() : loadData());
   const settings = await readSettings();
   const fields = scope === "new" ? unseenFields() : visibleFields();
   const hadValue = new Set(fields.filter(hasValue).map((field) => field.selector));
   const empty = fields.filter((field) => !hadValue.has(field.selector));
-  const letter = await ensureCoverLetter(prepared.fill, empty, progress);
-  const fill = letter.fill;
   const known = await fillKnownFields(fill, empty);
   const open = empty.filter((field) => !known.filledBy.has(field.selector));
   const answers = settings.writeAnswers
@@ -80,10 +58,8 @@ export async function fillPage(scope: "all" | "new" = "all", progress: Progress 
     coverLetterAttached: known.coverLetterAttached,
     application: fill.application,
     tailored: fill.resume.tailored,
-    match: prepared.match,
     notes: [
-      ...prepared.notes,
-      ...letter.notes,
+      ...(scope === "all" && known.resumeWanted ? linkNote(fill) : []),
       ...(known.resumeWanted && !known.resumeAttached ? [RESUME_FAILED] : []),
       ...answers.notes,
     ],

@@ -2,9 +2,10 @@ import { planFields } from "../../../local-worker/src/execution/field-map";
 import { RESUME_FILE, type FormField } from "../../../local-worker/src/execution/fields";
 import { sourceStatus, type CheckStatus } from "../shared/checklist";
 import type { FillData } from "../shared/types";
-import { COVER_LETTER } from "./cover-letter";
 import { attachFile, fillValue, hasValue } from "./dom-fill";
 import { fileName, loadPdf } from "./fill-data";
+
+const COVER_LETTER = /\bcover letter\b/i;
 
 export type KnownFill = {
   filledBy: Map<string, CheckStatus>;

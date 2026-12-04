@@ -253,13 +253,24 @@ footer a {
   }
 }
 
-.held {
+.improve {
   display: grid;
-  gap: 6px;
-  padding: 10px;
-  border: 1px dashed var(--border-strong);
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-strong);
 }
 
-.held .link {
-  justify-self: start;
+.report {
+  display: grid;
+  gap: 8px;
+}
+
+.report .actions {
+  display: grid;
+  gap: 6px;
+}
+
+ul.plain {
+  margin: 0;
+  padding-left: 18px;
 }

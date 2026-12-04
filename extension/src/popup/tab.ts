@@ -1,5 +1,4 @@
-import type { HeldDescription } from "../shared/job-posting";
-import type { FillSummary, Reply } from "../shared/types";
+import type { FillSummary, PageJob, Reply } from "../shared/types";
 
 async function activeTabId(message = "Open a job application page first.") {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -39,12 +38,12 @@ export async function fillActiveTab(): Promise<FillSummary> {
   return reply.value;
 }
 
-export async function captureActiveTab(): Promise<HeldDescription> {
+export async function captureActiveTab(): Promise<PageJob> {
   const tabId = await activeTabId("Open the job description page first.");
 
   await ensureContentScript(tabId);
 
-  const reply = (await chrome.tabs.sendMessage(tabId, { type: "capture" })) as Reply<HeldDescription> | undefined;
+  const reply = (await chrome.tabs.sendMessage(tabId, { type: "capture" })) as Reply<PageJob> | undefined;
 
   if (!reply?.ok) {
     throw new Error("HireLens could not read this page.");

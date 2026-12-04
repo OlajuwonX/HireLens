@@ -34,7 +34,7 @@ export function matchRows(match: MatchSummary | null) {
     : [now];
 }
 
-function bar(row: { label: string; score: number }) {
+export function bar(row: { label: string; score: number }) {
   const item = document.createElement("div");
   const head = document.createElement("div");
   const track = document.createElement("span");
@@ -57,19 +57,8 @@ function bar(row: { label: string; score: number }) {
   return item;
 }
 
-export function renderSummary(summary: FillSummary, slots: { result: HTMLElement; match: HTMLElement; gaps: HTMLUListElement; notes: HTMLUListElement; missing: HTMLUListElement }) {
-  const matchLine = describeMatchLine(summary.match);
-  const gaps = summary.match && summary.match.after !== null && summary.match.after < MATCH_TARGET ? summary.match.gaps : [];
-
+export function renderSummary(summary: FillSummary, slots: { result: HTMLElement; notes: HTMLUListElement; missing: HTMLUListElement }) {
   slots.result.textContent = describeResult(summary);
-  slots.match.hidden = !matchLine;
-  slots.match.replaceChildren(
-    Object.assign(document.createElement("p"), { className: "panel-title", textContent: "Resume match" }),
-    ...matchRows(summary.match).map(bar),
-    Object.assign(document.createElement("p"), { className: "panel-note", textContent: matchLine ?? "" }),
-  );
-  slots.gaps.hidden = gaps.length === 0;
-  slots.gaps.replaceChildren(...listItems(gaps, "Missing: "));
   slots.notes.replaceChildren(...listItems(summary.notes));
   slots.missing.replaceChildren(...listItems(summary.missing, "Needs you: "));
 }

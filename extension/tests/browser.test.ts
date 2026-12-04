@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { APPLY_URL, PROJECT_ANSWER, applicationForm, fillData, modernForm, postingPage, resumeBase64 } from "./fixtures";
+import { APPLY_URL, applicationForm, fillData, modernForm, resumeBase64 } from "./fixtures";
 
 const contentScript = readFileSync("dist/content.js", "utf8");
 const connectScript = readFileSync("dist/connect.js", "utf8");
@@ -13,7 +13,6 @@ type Summary = {
   resumeAttached: boolean;
   coverLetterAttached: boolean;
   tailored: boolean;
-  match: { before: number | null; after: number | null; gaps: string[] } | null;
   notes: string[];
 };
 type Sent = { type: string; [key: string]: unknown };
@@ -62,7 +61,7 @@ const data = (overrides: Record<string, unknown> = {}) => ({ ok: true, value: { 
 const baseReplies = {
   "fill-data": data(),
   pdf: { ok: true, value: resumeBase64 },
-  answers: answer([{ id: "#project", answer: PROJECT_ANSWER }]),
+  answers: answer([{ id: "#color", answer: "Teal" }]),
 };
 
 async function openPage(html: string, replies: Record<string, unknown>, settings?: Record<string, unknown>, url = APPLY_URL) {
@@ -136,13 +135,14 @@ describe.skipIf(!browser)("the extension on a real application form", () => {
     expect(reply.value.tailored).toBe(true);
   });
 
-  it("asks the AI only about open questions and marks its answers for review", async () => {
+  it("asks the AI only about required questions with no saved answer and marks its answers for review", async () => {
     const [request] = await sent(page, "answers");
     const ids = (request.body as { questions: { id: string }[] }).questions.map((question) => question.id);
 
-    expect(ids).toEqual(["#project", "#color"]);
-    expect(await page.inputValue("#project")).toBe(PROJECT_ANSWER);
-    expect(await page.getAttribute("#project", "data-hirelens-ai")).toBe("true");
+    expect(ids).toEqual(["#color"]);
+    expect(await page.inputValue("#color")).toBe("Teal");
+    expect(await page.getAttribute("#color", "data-hirelens-ai")).toBe("true");
+    expect(await page.inputValue("#project")).toBe("");
   });
 
   it("does not spend the AI allowance twice on the same questions", async () => {
@@ -151,16 +151,13 @@ describe.skipIf(!browser)("the extension on a real application form", () => {
     expect(await sent(page, "answers")).toHaveLength(1);
   });
 
-  it("skips resume improvement when the match is already 85% or more", async () => {
+  it("never improves the resume or writes a cover letter while filling", async () => {
     expect(await sent(page, "boost")).toHaveLength(0);
+    expect(await sent(page, "import")).toHaveLength(0);
   });
 
-  it("leaves sensitive questions blank and highlights required ones nobody could answer", async () => {
-    const reply = await fill(page);
-
+  it("leaves sensitive questions blank", async () => {
     expect(await page.inputValue("#gender")).toBe("");
-    expect(reply.value.missing).toContain("Favourite colour");
-    expect(await page.getAttribute("#color", "data-hirelens-missing")).toBe("true");
   });
 
   it("fills the next page by itself after the user selects Next", async () => {
@@ -171,47 +168,37 @@ describe.skipIf(!browser)("the extension on a real application form", () => {
   });
 });
 
-describe.skipIf(!browser)("improving a weak resume before applying", () => {
-  it("refines the resume until it clears 85% and reports the change", async () => {
-    const page = await openPage(applicationForm, {
-      ...baseReplies,
-      "fill-data": data({ match: { score: 70, analyzed: true } }),
-      boost: [
-        { ok: true, value: { ok: true, score: 84, previousScore: 70, finished: false, gaps: [] } },
-        { ok: true, value: { ok: true, score: 91, previousScore: 84, finished: true, gaps: [] } },
-      ],
-    });
-    const reply = await fill(page);
-
-    expect(reply.value.match).toEqual({ before: 70, after: 91, gaps: [] });
-    expect(await sent(page, "boost")).toHaveLength(2);
-    expect(await page.textContent("#hirelens-fill-badge")).toContain("resume match 70% → 91%");
-  });
-
-  it("falls back to the current resume when the AI allowance is used up", async () => {
-    const page = await openPage(applicationForm, {
-      ...baseReplies,
-      "fill-data": data({ match: { score: 70, analyzed: true } }),
-      boost: { ok: true, value: { ok: false, limited: true, message: "Limit reached." } },
-    });
-    const reply = await fill(page);
-
-    expect(reply.value.match).toEqual({ before: 70, after: 70, gaps: [] });
-    expect(reply.value.notes[0]).toContain("allowance for today is used up");
-    expect(reply.value.resumeAttached).toBe(true);
-  });
-
-  it("does nothing with AI when both options are switched off", async () => {
-    const page = await openPage(
-      applicationForm,
-      { ...baseReplies, "fill-data": data({ match: { score: 40, analyzed: true } }) },
-      { improveResume: false, writeAnswers: false },
-    );
+describe.skipIf(!browser)("choosing the resume to attach", () => {
+  it("highlights required questions nobody could answer when AI is off", async () => {
+    const page = await openPage(applicationForm, baseReplies, { writeAnswers: false });
     const reply = await fill(page);
 
     expect(reply.value.written).toBe(0);
-    expect(await sent(page, "boost")).toHaveLength(0);
     expect(await sent(page, "answers")).toHaveLength(0);
+    expect(reply.value.missing).toContain("Favourite colour");
+    expect(await page.getAttribute("#color", "data-hirelens-missing")).toBe("true");
+  });
+
+  it("says which improved resume it used when the job came from the last Improve run", async () => {
+    const page = await openPage(applicationForm, { ...baseReplies, "fill-data": data({ linkedBy: "improve" }) });
+    const reply = await fill(page);
+
+    expect(reply.value.resumeAttached).toBe(true);
+    expect(reply.value.notes[0]).toContain("Used the resume improved for");
+  });
+
+  it("attaches the current resume and says so when the job is not in HireLens", async () => {
+    const page = await openPage(applicationForm, {
+      ...baseReplies,
+      "fill-data": data({ application: null, linkedBy: null, coverLetterPath: null, resume: { path: "/api/extension/resume", tailored: false } }),
+    });
+    const reply = await fill(page);
+    const [request] = await sent(page, "fill-data");
+
+    expect(reply.value.resumeAttached).toBe(true);
+    expect(reply.value.tailored).toBe(false);
+    expect(reply.value.notes[0]).toContain("not in HireLens");
+    expect(request.text).toContain("Favourite colour");
   });
 });
 
@@ -220,7 +207,7 @@ describe.skipIf(!browser)("a modern form with unlabelled fields and button choic
   let reply: { ok: boolean; value: Summary & { checklist: { label: string; status: string }[] } };
 
   beforeAll(async () => {
-    page = await openPage(modernForm, { ...baseReplies, answers: answer([]) }, { improveResume: false, writeAnswers: false });
+    page = await openPage(modernForm, { ...baseReplies, answers: answer([]) }, { writeAnswers: false });
     reply = (await fill(page)) as typeof reply;
   });
 
@@ -256,37 +243,6 @@ describe.skipIf(!browser)("a modern form with unlabelled fields and button choic
   });
 });
 
-describe.skipIf(!browser)("applying to a job that is not in HireLens yet", () => {
-  it("saves the posting, links it and answers with that job in mind", async () => {
-    const linked = { publicId: "app-2", title: "Platform Engineer", company: "Globex" };
-    const page = await openPage(
-      postingPage,
-      {
-        ...baseReplies,
-        "fill-data": [
-          data({ application: null, match: { score: null, analyzed: false }, coverLetterPath: null }),
-          data({ application: linked, match: { score: 88, analyzed: true }, coverLetterPath: null }),
-        ],
-        import: { ok: true, value: { ok: true, applicationPublicId: "app-2", created: true } },
-        answers: answer([{ id: "#motivation", answer: "Globex runs the platforms I love building." }]),
-      },
-      undefined,
-      "https://careers.globex.test/jobs/7",
-    );
-    const reply = await fill(page);
-    const [imported] = await sent(page, "import");
-    const [answers] = await sent(page, "answers");
-
-    expect((imported.page as { title: string; text: string }).title).toBe("Platform Engineer at Globex");
-    expect((imported.page as { text: string }).text).toContain("Kubernetes");
-    expect(answers.body).toMatchObject({ applicationPublicId: "app-2", pageText: "" });
-    expect(await page.inputValue("#name")).toBe("Ada Lovelace");
-    expect(await page.inputValue("#motivation")).toBe("Globex runs the platforms I love building.");
-    expect(reply.value.match).toEqual({ before: 88, after: 88, gaps: [] });
-    expect(await sent(page, "boost")).toHaveLength(0);
-  });
-});
-
 describe.skipIf(!browser)("connecting from the HireLens settings page", () => {
   it("passes the token to the extension and tells the page it is connected", async () => {
     const page = await browser!.newPage();
@@ -316,19 +272,19 @@ it.skipIf(Boolean(browser))("records that no browser was available for the exten
 });
 
 describe.skipIf(!browser)("writing answers with the Claude subscription", () => {
-  const claudeSettings = { improveResume: true, writeAnswers: true };
+  const claudeSettings = { writeAnswers: true };
 
   it("uses Claude through the helper and never touches the Gemini allowance", async () => {
     const page = await openPage(
       applicationForm,
-      { ...baseReplies, "claude-answers": answer([{ id: "#project", answer: "Written by Claude." }]) },
+      { ...baseReplies, "claude-answers": answer([{ id: "#color", answer: "Written by Claude." }]) },
       { ...claudeSettings, writer: "claude" },
     );
     const reply = await fill(page);
 
-    expect(await page.inputValue("#project")).toBe("Written by Claude.");
+    expect(await page.inputValue("#color")).toBe("Written by Claude.");
     expect(await sent(page, "answers")).toHaveLength(0);
-    expect(reply.value.notes).toEqual([]);
+    expect(reply.value.notes.some((note) => note.includes("Claude"))).toBe(false);
   });
 
   it("falls back to Gemini when the helper is not installed", async () => {
@@ -339,7 +295,7 @@ describe.skipIf(!browser)("writing answers with the Claude subscription", () => 
     );
     const reply = await fill(page);
 
-    expect(await page.inputValue("#project")).toBe(PROJECT_ANSWER);
-    expect(reply.value.notes[0]).toContain("Claude was not available");
+    expect(await page.inputValue("#color")).toBe("Teal");
+    expect(reply.value.notes).toContainEqual(expect.stringContaining("Claude was not available"));
   });
 });

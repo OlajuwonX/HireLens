@@ -20,16 +20,15 @@
     </section>
 
     <section id="fill-view" hidden>
-      <div id="held" class="held">
-        <button id="capture" type="button" class="secondary">Save description</button>
-        <p id="held-text" class="muted">On the job description page, save it here. Then open the application form and fill it.</p>
-        <button id="release" type="button" class="link" hidden>Clear</button>
+      <div class="improve">
+        <button id="improve" type="button">Improve resume</button>
+        <p class="muted">On the job description page: scores your HireLens resume against this job and improves it. Then open the application form and select Fill this page.</p>
+        <div id="improve-result" aria-live="polite" hidden></div>
       </div>
-      <button id="fill" type="button">Fill this page</button>
+      <button id="fill" type="button" class="secondary">Fill this page</button>
       <fieldset id="settings">
-        <label class="toggle"><input id="improve-resume" type="checkbox" /> Improve my resume when it matches below 85%</label>
-        <label class="toggle"><input id="write-answers" type="checkbox" /> Write answers and cover letters with AI</label>
-        <label for="writer">Written by</label>
+        <label class="toggle"><input id="write-answers" type="checkbox" /> Use AI for required questions with no saved answer</label>
+        <label for="writer">AI used for Improve and answers</label>
         <select id="writer">
           <option value="gemini">HireLens AI (Gemini, daily allowance)</option>
           <option value="claude">My Claude subscription (this computer)</option>
@@ -37,8 +36,6 @@
         <p id="helper-status" class="muted" hidden></p>
       </fieldset>
       <p id="result" class="muted" role="status"></p>
-      <div id="match" class="panel" aria-live="polite" hidden></div>
-      <ul id="gaps" hidden></ul>
       <ul id="notes"></ul>
       <ul id="missing"></ul>
       <div id="application" hidden>
