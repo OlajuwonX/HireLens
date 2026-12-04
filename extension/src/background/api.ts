@@ -1,4 +1,4 @@
-import type { AnswersBody, AnswersReply, BoostReply, Connection, FillData, ImportReply, PageJob } from "../shared/types";
+import type { AnswersBody, AnswersReply, BoostReply, Connection, FillData, ImportReply, PageJob, ReportReply } from "../shared/types";
 
 const QUICK_MS = 60_000;
 const AI_MS = 90_000;
@@ -93,4 +93,8 @@ export async function submitRelay(
   body: { applicationPublicId: string; step: "analyze" | "refine"; text: string },
 ): Promise<BoostReply> {
   return (await post(connection, "/api/extension/analysis/submit", body, RELAY_MS)).json();
+}
+
+export async function fetchReport(connection: Connection, applicationPublicId: string): Promise<ReportReply> {
+  return (await post(connection, "/api/extension/report", { applicationPublicId })).json();
 }

@@ -1,11 +1,11 @@
 import { clearConnection, readConnection } from "../shared/connection";
 import { ask } from "../shared/messages";
 import type { FillSummary } from "../shared/types";
-import { readHeld, releaseHeld, saveHeld } from "../shared/held";
-import { heldLabel } from "../shared/job-posting";
+import { readImprove } from "../shared/improve-state";
 import { readSettings, saveSettings } from "../shared/settings";
 import { lastOrigin, startConnect } from "./connect";
 import { showHelperStatus } from "./helper-status";
+import { renderImprove } from "./improve-view";
 import { renderSummary } from "./summary";
 import { captureActiveTab, fillActiveTab } from "./tab";
 
@@ -49,12 +49,7 @@ async function render() {
   $<HTMLAnchorElement>("open").href = connection?.origin ?? "#";
   $<HTMLInputElement>("origin").value ||= await lastOrigin();
 
-  const held = await readHeld();
-
-  $("held-text").textContent = held
-    ? `Holding: ${heldLabel(held)}`
-    : "On the job description page, save it here. Then open the application form and fill it.";
-  $("release").hidden = !held;
+  renderImprove($("improve-result"), await readImprove(), connection?.origin ?? "");
 
   const settings = await readSettings();
 
@@ -80,14 +75,13 @@ $<HTMLButtonElement>("connect").addEventListener("click", (event) =>
   ).catch((error: Error) => ($("connect-error").textContent = error.message)),
 );
 
-$<HTMLButtonElement>("capture").addEventListener("click", (event) =>
-  busy(event.currentTarget as HTMLButtonElement, "Reading...", captureActiveTab)
-    .then(saveHeld)
-    .then(() => (result.textContent = "Description saved. Open the application form and select Fill this page."))
-    .catch((error: Error) => (result.textContent = error.message)),
-);
+$<HTMLButtonElement>("improve").addEventListener("click", (event) =>
+  busy(event.currentTarget as HTMLButtonElement, "Reading the page...", async () => {
+    const reply = await ask<boolean>({ type: "improve", page: await captureActiveTab() });
 
-$<HTMLButtonElement>("release").addEventListener("click", () => void releaseHeld());
+    if (!reply.ok) throw new Error(reply.message);
+  }).catch((error: Error) => (result.textContent = error.message)),
+);
 
 $<HTMLButtonElement>("fill").addEventListener("click", (event) =>
   busy(event.currentTarget as HTMLButtonElement, "Working... this can take a minute", fillActiveTab)

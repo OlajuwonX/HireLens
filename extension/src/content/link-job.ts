@@ -1,5 +1,4 @@
 import { isFormOnly } from "../../../features/extension/form-page";
-import type { HeldDescription } from "../shared/job-posting";
 import { ask } from "../shared/messages";
 import type { FillData, ImportReply, PageJob } from "../shared/types";
 import { reloadData } from "./fill-data";
@@ -11,17 +10,7 @@ export type Linked = { fill: FillData; notes: string[] };
 
 const PAGE_LIMIT = 60_000;
 
-async function heldDescription() {
-  const reply = await ask<HeldDescription | null>({ type: "held" });
-
-  return reply.ok ? reply.value : null;
-}
-
-function pageJob(held: HeldDescription | null, fieldCount: number): PageJob | null {
-  if (held) {
-    return { url: location.href, title: held.title, text: held.text };
-  }
-
+function pageJob(fieldCount: number): PageJob | null {
   const text = readPageText(PAGE_LIMIT);
 
   return hasJobText(text) || fieldCount > 0
@@ -34,14 +23,13 @@ export async function linkPageJob(fill: FillData, progress: Progress, fieldCount
     return { fill, notes: [] };
   }
 
-  const held = await heldDescription();
-  const page = pageJob(held, fieldCount);
+  const page = pageJob(fieldCount);
 
   if (!page) {
     return { fill, notes: [] };
   }
 
-  progress(held ? `Saving this job with the description from ${held.title}...` : "Saving this job to HireLens...");
+  progress("Saving this job to HireLens...");
 
   const reply = await ask<ImportReply>({ type: "import", page });
   const result: ImportReply = reply.ok ? reply.value : { ok: false, message: reply.message };
@@ -50,11 +38,5 @@ export async function linkPageJob(fill: FillData, progress: Progress, fieldCount
     return { fill, notes: [result.message] };
   }
 
-  if (held) {
-    await ask({ type: "release" });
-  }
-
-  const notes = held ? [`Used the job description you saved from ${held.title}.`] : [];
-
-  return { fill: await reloadData(), notes };
+  return { fill: await reloadData(), notes: [] };
 }

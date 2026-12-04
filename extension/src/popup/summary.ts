@@ -34,7 +34,7 @@ export function matchRows(match: MatchSummary | null) {
     : [now];
 }
 
-function bar(row: { label: string; score: number }) {
+export function bar(row: { label: string; score: number }) {
   const item = document.createElement("div");
   const head = document.createElement("div");
   const track = document.createElement("span");

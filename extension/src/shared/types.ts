@@ -41,6 +41,27 @@ export type AnswersReply = { ok: true; answers: { id: string; answer: string }[]
 
 export type PageJob = { url: string; title: string; text: string; formOnly?: boolean };
 
+export type ImproveReport = {
+  applicationPublicId: string;
+  title: string;
+  company: string;
+  analyzed: boolean;
+  score: number | null;
+  gaps: string[];
+  reasons: { problem: string; action: string }[];
+  tailored: boolean;
+  resumePath: string;
+  coverLetterPath: string | null;
+  openPath: string;
+};
+
+export type ReportReply = { ok: true; report: ImproveReport } | { ok: false; message: string };
+
+export type ImproveState =
+  | { status: "running"; step: string; startedAt: number }
+  | { status: "done"; report: ImproveReport; before: number | null; notes: string[]; finishedAt: number }
+  | { status: "failed"; message: string; finishedAt: number };
+
 export type MatchSummary = { before: number | null; after: number | null; gaps: string[] };
 
 export type FillSummary = {
@@ -70,8 +91,7 @@ export type Request =
   | { type: "save-connection"; connection: Connection }
   | { type: "fill" }
   | { type: "capture" }
-  | { type: "held" }
-  | { type: "release" }
+  | { type: "improve"; page: PageJob }
   | { type: "ping" };
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; message: string };

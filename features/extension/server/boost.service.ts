@@ -13,8 +13,7 @@ import {
 import { loadIntelligence } from "@/features/worker/server/task-payload";
 import type { WorkerIdentity } from "@/features/worker/server/worker-auth";
 import { boostFinished, nextBoostStep, type BoostStep } from "../match";
-
-const GAP_LIMIT = 5;
+import { requiredGaps } from "../report";
 
 export type BoostResult =
   | { ok: true; score: number | null; previousScore: number | null; finished: boolean; gaps: string[] }
@@ -42,15 +41,6 @@ async function refine(userId: string, row: ApplicationRow, runner?: AnalysisRunn
   }
 
   return { ok: true, stuck: result.value.optimization === "ALREADY_OPTIMIZED" || result.value.optimization === "KEPT_PREVIOUS" };
-}
-
-async function loadGaps(userId: string, applicationId: string) {
-  const intelligence = await loadIntelligence({ userId, applicationId });
-
-  return (intelligence?.requirementMatches ?? [])
-    .filter((match) => match.status === "MISSING" && match.importance === "REQUIRED")
-    .map((match) => match.requirement)
-    .slice(0, GAP_LIMIT);
 }
 
 export const STEP_CHANGED = "This job changed while Claude was working. Select Improve resume again.";
@@ -97,6 +87,6 @@ export async function boostApplication(
     score,
     previousScore,
     finished: boostFinished({ score, previous: previousScore, stuck: outcome.stuck }),
-    gaps: after ? await loadGaps(userId, after.application.id) : [],
+    gaps: after ? requiredGaps(await loadIntelligence({ userId, applicationId: after.application.id })) : [],
   };
 }

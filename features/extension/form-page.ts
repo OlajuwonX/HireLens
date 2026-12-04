@@ -24,4 +24,4 @@ export function isFormOnly(text: string, fieldCount: number) {
 }
 
 export const FORM_ONLY_MESSAGE =
-  "This page is the application form, not the job description. Open the job description, select Save description in HireLens, then come back and fill this page.";
+  "This page is the application form, not the job description. Open the job description and select Improve resume there.";
