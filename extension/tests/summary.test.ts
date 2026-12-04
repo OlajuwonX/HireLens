@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { describeMatch } from "../src/content/badge";
 import { describeMatchLine, describeResult, matchRows } from "../src/popup/summary";
 
 const summary = {
@@ -11,14 +10,12 @@ const summary = {
   coverLetterAttached: true,
   application: null,
   tailored: true,
-  match: null,
   notes: [],
   checklist: [],
 };
 
 describe("match wording", () => {
   it("shows how far the resume moved", () => {
-    expect(describeMatch({ before: 70, after: 91, gaps: [] })).toBe("resume match 70% → 91%");
     expect(describeMatchLine({ before: 70, after: 91, gaps: [] })).toBe("Resume match 70% → 91%");
   });
 
@@ -29,7 +26,6 @@ describe("match wording", () => {
   });
 
   it("stays quiet when there is no score", () => {
-    expect(describeMatch(null)).toBeNull();
     expect(describeMatchLine({ before: null, after: null, gaps: [] })).toBeNull();
   });
 });

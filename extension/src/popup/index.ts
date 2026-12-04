@@ -16,7 +16,7 @@ const result = $("result");
 const missing = $<HTMLUListElement>("missing");
 const application = $("application");
 let matched: FillSummary["application"] = null;
-const toggles = { improveResume: $<HTMLInputElement>("improve-resume"), writeAnswers: $<HTMLInputElement>("write-answers") };
+const writeAnswers = $<HTMLInputElement>("write-answers");
 const writer = $<HTMLSelectElement>("writer");
 
 async function busy<T>(button: HTMLButtonElement, label: string, run: () => Promise<T>) {
@@ -34,7 +34,7 @@ async function busy<T>(button: HTMLButtonElement, label: string, run: () => Prom
 }
 
 function showSummary(summary: FillSummary) {
-  renderSummary(summary, { result, match: $("match"), gaps: $("gaps"), notes: $("notes"), missing });
+  renderSummary(summary, { result, notes: $("notes"), missing });
   matched = summary.application;
   application.hidden = !matched;
   $("application-name").textContent = matched ? `${matched.title} at ${matched.company}` : "";
@@ -53,17 +53,15 @@ async function render() {
 
   const settings = await readSettings();
 
-  toggles.improveResume.checked = settings.improveResume;
-  toggles.writeAnswers.checked = settings.writeAnswers;
+  writeAnswers.checked = settings.writeAnswers;
   writer.value = settings.writer;
   void showHelperStatus($("helper-status"), settings.writer);
 }
 
-for (const input of [toggles.improveResume, toggles.writeAnswers, writer]) {
+for (const input of [writeAnswers, writer]) {
   input.addEventListener("change", () =>
     void saveSettings({
-      improveResume: toggles.improveResume.checked,
-      writeAnswers: toggles.writeAnswers.checked,
+      writeAnswers: writeAnswers.checked,
       writer: writer.value === "claude" ? "claude" : "gemini",
     }),
   );
@@ -84,7 +82,7 @@ $<HTMLButtonElement>("improve").addEventListener("click", (event) =>
 );
 
 $<HTMLButtonElement>("fill").addEventListener("click", (event) =>
-  busy(event.currentTarget as HTMLButtonElement, "Working... this can take a minute", fillActiveTab)
+  busy(event.currentTarget as HTMLButtonElement, "Filling...", fillActiveTab)
     .then(showSummary)
     .catch((error: Error) => (result.textContent = error.message)),
 );

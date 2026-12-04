@@ -2,9 +2,10 @@ import { readConnection, saveConnection } from "../shared/connection";
 import { isRunning, readImprove } from "../shared/improve-state";
 import { fail, ok } from "../shared/messages";
 import type { Connection, PageJob, Reply, Request } from "../shared/types";
-import { answerWithClaude, boostWithClaude, helperStatus } from "./claude";
+import { answerWithClaude, helperStatus } from "./claude";
 import { runImprove } from "./improve-job";
-import { boostResume, checkConnection, fetchFillData, fetchPdf, importJob, reportApplied, writeAnswers } from "./api";
+import { checkConnection, fetchFillData, fetchPdf, reportApplied, writeAnswers } from "./api";
+import { recentImproveFor } from "./recent-improve";
 
 async function withConnection<T>(run: (connection: Connection) => Promise<T>): Promise<Reply<T>> {
   const connection = await readConnection();
@@ -55,17 +56,13 @@ async function startImprove(page: PageJob): Promise<Reply<boolean>> {
 async function handle(request: Request, sender: chrome.runtime.MessageSender): Promise<Reply<unknown>> {
   switch (request.type) {
     case "fill-data":
-      return withConnection((connection) => fetchFillData(connection, request.url));
+      return withConnection(async (connection) =>
+        fetchFillData(connection, request.url, recentImproveFor(await readImprove(), { url: request.url, text: request.text })),
+      );
     case "pdf":
       return withConnection((connection) => fetchPdf(connection, request.path));
     case "applied":
       return withConnection((connection) => reportApplied(connection, request.applicationPublicId));
-    case "boost":
-      return withConnection((connection) => boostResume(connection, request.applicationPublicId));
-    case "claude-boost":
-      return withConnection((connection) => boostWithClaude(connection, request.applicationPublicId));
-    case "import":
-      return withConnection((connection) => importJob(connection, request.page));
     case "answers":
       return withConnection((connection) => writeAnswers(connection, request.body));
     case "claude-answers":

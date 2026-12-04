@@ -37,8 +37,8 @@ export async function checkConnection(connection: Connection) {
   await call(connection, "/api/worker/ping");
 }
 
-export async function fetchFillData(connection: Connection, url: string): Promise<FillData> {
-  return (await post(connection, "/api/extension/fill", { url })).json();
+export async function fetchFillData(connection: Connection, url: string, fallbackApplicationPublicId?: string): Promise<FillData> {
+  return (await post(connection, "/api/extension/fill", { url, fallbackApplicationPublicId })).json();
 }
 
 export async function fetchPdf(connection: Connection, path: string) {

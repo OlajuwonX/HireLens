@@ -7,6 +7,7 @@ export type MatchedApplication = { publicId: string; title: string; company: str
 
 export type FillData = {
   application: MatchedApplication | null;
+  linkedBy: "page" | "improve" | null;
   candidate: Candidate;
   answers: { question: string; answer: string }[];
   coverLetter: string | null;
@@ -59,7 +60,7 @@ export type ReportReply = { ok: true; report: ImproveReport } | { ok: false; mes
 
 export type ImproveState =
   | { status: "running"; step: string; startedAt: number }
-  | { status: "done"; report: ImproveReport; before: number | null; notes: string[]; finishedAt: number }
+  | { status: "done"; report: ImproveReport; before: number | null; notes: string[]; pageUrl: string; finishedAt: number }
   | { status: "failed"; message: string; finishedAt: number };
 
 export type MatchSummary = { before: number | null; after: number | null; gaps: string[] };
@@ -73,18 +74,14 @@ export type FillSummary = {
   coverLetterAttached: boolean;
   application: MatchedApplication | null;
   tailored: boolean;
-  match: MatchSummary | null;
   notes: string[];
   checklist: CheckRow[];
 };
 
 export type Request =
-  | { type: "fill-data"; url: string }
+  | { type: "fill-data"; url: string; text: string }
   | { type: "pdf"; path: string }
   | { type: "applied"; applicationPublicId: string }
-  | { type: "boost"; applicationPublicId: string }
-  | { type: "claude-boost"; applicationPublicId: string }
-  | { type: "import"; page: PageJob }
   | { type: "answers"; body: AnswersBody }
   | { type: "claude-answers"; body: AnswersBody }
   | { type: "claude-status" }

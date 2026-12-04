@@ -93,7 +93,7 @@ export async function runImprove(connection: Connection, page: PageJob) {
   try {
     const result = await improve(connection, page, progress);
 
-    await saveImprove({ status: "done", ...result, finishedAt: Date.now() });
+    await saveImprove({ status: "done", ...result, pageUrl: page.url, finishedAt: Date.now() });
   } catch (error) {
     await saveImprove({ status: "failed", message: messageOf(error), finishedAt: Date.now() });
   } finally {

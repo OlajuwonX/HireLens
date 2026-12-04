@@ -54,13 +54,30 @@ describe("buildFillData", () => {
       match: { score: 78, analyzed: true },
       resume: { path: `/api/extension/resume?application=${appId}`, tailored: true },
     });
+    expect(data.linkedBy).toBe("page");
     expect(mocks.findApplicationRowForUser).toHaveBeenCalledWith({ userId: "user-1", publicId: appId });
+  });
+
+  it("uses the job from the last Improve run when the form page is not a saved job", async () => {
+    const data = await buildFillData(worker, "https://careers.example.com/apply/9", appId);
+
+    expect(data).toMatchObject({ linkedBy: "improve", application: { publicId: appId }, resume: { tailored: true } });
+  });
+
+  it("prefers the job that matches the page over the last Improve run", async () => {
+    const other = "33333333-3333-4333-8333-333333333333";
+    const data = await buildFillData(worker, "https://jobs.lever.co/acme/123/apply", other);
+
+    expect(data.linkedBy).toBe("page");
+    expect(mocks.findApplicationRowForUser).toHaveBeenCalledWith({ userId: "user-1", publicId: appId });
+    expect(mocks.findApplicationRowForUser).not.toHaveBeenCalledWith({ userId: "user-1", publicId: other });
   });
 
   it("still fills unknown pages with the profile and the default resume", async () => {
     const data = await buildFillData(worker, "https://careers.example.com/job/9");
 
     expect(data.application).toBeNull();
+    expect(data.linkedBy).toBeNull();
     expect(data.coverLetter).toBeNull();
     expect(data.coverLetterPath).toBeNull();
     expect(data.match).toEqual({ score: null, analyzed: false });

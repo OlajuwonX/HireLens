@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const fillRequestSchema = z.object({ url: z.url().max(4096) });
+export const fillRequestSchema = z.object({ url: z.url().max(4096), fallbackApplicationPublicId: z.uuid().optional() });
 
 export const applicationRefSchema = z.object({ applicationPublicId: z.uuid() });
 

@@ -15,8 +15,23 @@ async function findSavedApplication(userId: string, url: string) {
   return match ? findApplicationRowForUser({ userId, publicId: match.applicationPublicId }) : null;
 }
 
-export async function buildFillData(worker: WorkerIdentity, url: string) {
-  const [facts, row] = await Promise.all([loadCandidateFacts(worker.userId), findSavedApplication(worker.userId, url)]);
+async function findLinkedApplication(userId: string, url: string, fallbackPublicId?: string) {
+  const page = await findSavedApplication(userId, url);
+
+  if (page || !fallbackPublicId) {
+    return { row: page, linkedBy: page ? ("page" as const) : null };
+  }
+
+  const improved = await findApplicationRowForUser({ userId, publicId: fallbackPublicId });
+
+  return { row: improved, linkedBy: improved ? ("improve" as const) : null };
+}
+
+export async function buildFillData(worker: WorkerIdentity, url: string, fallbackPublicId?: string) {
+  const [facts, { row, linkedBy }] = await Promise.all([
+    loadCandidateFacts(worker.userId),
+    findLinkedApplication(worker.userId, url, fallbackPublicId),
+  ]);
   const intelligence = row ? await loadIntelligence({ userId: worker.userId, applicationId: row.application.id }) : null;
   const publicId = row?.application.publicId ?? null;
 
@@ -24,6 +39,7 @@ export async function buildFillData(worker: WorkerIdentity, url: string) {
 
   return {
     application: row ? { publicId: row.application.publicId, title: row.job.title, company: row.job.company } : null,
+    linkedBy,
     ...facts,
     coverLetter,
     coverLetterPath: publicId && coverLetter ? `/api/extension/cover-letter?application=${publicId}` : null,

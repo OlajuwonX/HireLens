@@ -1,11 +1,14 @@
 import { ask } from "../shared/messages";
 import type { FillData } from "../shared/types";
+import { readPageText } from "./page-text";
+
+const MATCH_TEXT_LIMIT = 20_000;
 
 let data: Promise<FillData> | null = null;
 const files = new Map<string, Promise<File | null>>();
 
 export function loadData() {
-  data ??= ask<FillData>({ type: "fill-data", url: location.href }).then((reply) => {
+  data ??= ask<FillData>({ type: "fill-data", url: location.href, text: readPageText(MATCH_TEXT_LIMIT) }).then((reply) => {
     if (!reply.ok) {
       data = null;
       throw new Error(reply.message);

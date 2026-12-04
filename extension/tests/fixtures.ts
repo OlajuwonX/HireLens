@@ -1,9 +1,8 @@
 export const APPLY_URL = "https://jobs.example.test/acme/123/apply";
 
-export const PROJECT_ANSWER = "I rebuilt Acme's checkout in React, cutting load time by 40%.";
-
 export const fillData = {
   application: { publicId: "app-1", title: "Frontend Engineer", company: "Acme" },
+  linkedBy: "page",
   candidate: {
     firstName: "Ada",
     lastName: "Lovelace",
@@ -70,14 +69,6 @@ export const applicationForm = `<!doctype html>
     }, 200);
   });
 </script>
-</body></html>`;
-
-export const postingPage = `<!doctype html>
-<html><head><title>Platform Engineer at Globex</title></head><body>
-<h1>Platform Engineer</h1>
-<p>${"Globex is hiring a platform engineer to run Kubernetes, Terraform and Go services at scale. ".repeat(8)}</p>
-<label for="name">Full name *</label><input id="name" name="name" required>
-<label for="motivation">Why Globex? *</label><textarea id="motivation" name="motivation" required></textarea>
 </body></html>`;
 
 export const modernForm = `<!doctype html>

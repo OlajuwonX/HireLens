@@ -1,23 +1,14 @@
-import type { FillSummary, MatchSummary } from "../shared/types";
+import type { FillSummary } from "../shared/types";
 
 const BADGE_ID = "hirelens-fill-badge";
 const SUMMARY_MS = 9_000;
 
 let timer: number | undefined;
 
-export function describeMatch(match: MatchSummary | null) {
-  if (!match || match.after === null) return null;
-  if (match.before === null || match.before === match.after) return `resume match ${match.after}%`;
-
-  return `resume match ${match.before}% → ${match.after}%`;
-}
-
 export function describeSummary(summary: FillSummary) {
   const parts = [`HireLens filled ${summary.filled} field${summary.filled === 1 ? "" : "s"}`];
-  const match = describeMatch(summary.match);
 
   if (summary.written > 0) parts.push(`AI wrote ${summary.written} answer${summary.written === 1 ? "" : "s"} (blue, please review)`);
-  if (match) parts.push(match);
   if (summary.resumeAttached) parts.push(summary.tailored ? "tailored resume attached" : "resume attached");
   if (summary.coverLetterAttached) parts.push("cover letter attached");
   if (summary.missing.length > 0) parts.push(`${summary.missing.length} need you (orange)`);
