@@ -5,10 +5,14 @@ import {
   promoteSavedApplication,
   type ApplicationRow,
 } from "@/features/applications/server/application.repository";
-import { analyzeOwnedApplication, ensureApplicationAnalysis } from "@/features/applications/server/application.service";
+import {
+  analyzeOwnedApplication,
+  ensureApplicationAnalysis,
+  type AnalysisRunner,
+} from "@/features/applications/server/application.service";
 import { loadIntelligence } from "@/features/worker/server/task-payload";
 import type { WorkerIdentity } from "@/features/worker/server/worker-auth";
-import { boostFinished, nextBoostStep } from "../match";
+import { boostFinished, nextBoostStep, type BoostStep } from "../match";
 
 const GAP_LIMIT = 5;
 
@@ -20,18 +24,18 @@ type StepOutcome = { ok: true; stuck: boolean } | { ok: false; limited: boolean;
 
 const isAnalyzed = (row: ApplicationRow) => Boolean(row.application.analysisId && row.analysisPublicId);
 
-async function analyzeFirst(userId: string, publicId: string): Promise<StepOutcome> {
-  const result = await ensureApplicationAnalysis({ userId, publicId });
+async function analyzeFirst(userId: string, publicId: string, runner?: AnalysisRunner): Promise<StepOutcome> {
+  const result = await ensureApplicationAnalysis({ userId, publicId, runner });
 
   return result.ok ? { ok: true, stuck: false } : result;
 }
 
-async function refine(userId: string, row: ApplicationRow): Promise<StepOutcome> {
+async function refine(userId: string, row: ApplicationRow, runner?: AnalysisRunner): Promise<StepOutcome> {
   if (row.application.saveOnly) {
     await promoteSavedApplication({ userId, applicationId: row.application.id });
   }
 
-  const result = await analyzeOwnedApplication({ userId, publicId: row.application.publicId });
+  const result = await analyzeOwnedApplication({ userId, publicId: row.application.publicId, runner });
 
   if (!result.ok) {
     return { ok: false, limited: result.error === "LIMIT_REACHED", message: result.message };
@@ -49,7 +53,17 @@ async function loadGaps(userId: string, applicationId: string) {
     .slice(0, GAP_LIMIT);
 }
 
-export async function boostApplication(worker: WorkerIdentity, publicId: string): Promise<BoostResult> {
+export const STEP_CHANGED = "This job changed while Claude was working. Select Improve resume again.";
+
+export function currentBoostStep(row: ApplicationRow) {
+  return nextBoostStep({ analyzed: isAnalyzed(row), score: row.matchScore });
+}
+
+export async function boostApplication(
+  worker: WorkerIdentity,
+  publicId: string,
+  options: { runner?: AnalysisRunner; expectedStep?: BoostStep } = {},
+): Promise<BoostResult> {
   const userId = worker.userId;
   const row = await findApplicationRowForUser({ userId, publicId });
 
@@ -58,9 +72,18 @@ export async function boostApplication(worker: WorkerIdentity, publicId: string)
   }
 
   const previousScore = isAnalyzed(row) ? row.matchScore : null;
-  const step = nextBoostStep({ analyzed: isAnalyzed(row), score: row.matchScore });
+  const step = currentBoostStep(row);
+
+  if (options.expectedStep && options.expectedStep !== step) {
+    return { ok: false, limited: false, message: STEP_CHANGED };
+  }
+
   const outcome: StepOutcome =
-    step === "done" ? { ok: true, stuck: true } : step === "analyze" ? await analyzeFirst(userId, publicId) : await refine(userId, row);
+    step === "done"
+      ? { ok: true, stuck: true }
+      : step === "analyze"
+        ? await analyzeFirst(userId, publicId, options.runner)
+        : await refine(userId, row, options.runner);
 
   if (!outcome.ok) {
     return outcome;

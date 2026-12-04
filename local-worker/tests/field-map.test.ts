@@ -28,6 +28,12 @@ describe("planFields", () => {
   it("attaches the resume to a resume upload, not to other files", () => {
     expect(valueOf("Resume/CV", { kind: "file" })).toBe(RESUME_FILE);
     expect(valueOf("Transcript", { kind: "file" })).toBeUndefined();
+    expect(valueOf("Resume Choose file or drag and drop here", { kind: "file" })).toBe(RESUME_FILE);
+  });
+
+  it("leaves autofill and import uploads alone so the site does not overwrite fields", () => {
+    expect(valueOf("Autofill from resume", { kind: "file" })).toBeUndefined();
+    expect(valueOf("Import resume from", { kind: "file" })).toBeUndefined();
   });
 
   it("uses the cover letter only for a text area", () => {

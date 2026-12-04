@@ -2,7 +2,7 @@ import { readConnection, saveConnection } from "../shared/connection";
 import { readHeld, releaseHeld } from "../shared/held";
 import { fail, ok } from "../shared/messages";
 import type { Connection, Reply, Request } from "../shared/types";
-import { answerWithClaude, helperStatus } from "./claude";
+import { answerWithClaude, boostWithClaude, helperStatus } from "./claude";
 import { boostResume, checkConnection, fetchFillData, fetchPdf, importJob, reportApplied, writeAnswers } from "./api";
 
 async function withConnection<T>(run: (connection: Connection) => Promise<T>): Promise<Reply<T>> {
@@ -45,6 +45,8 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
       return withConnection((connection) => reportApplied(connection, request.applicationPublicId));
     case "boost":
       return withConnection((connection) => boostResume(connection, request.applicationPublicId));
+    case "claude-boost":
+      return withConnection((connection) => boostWithClaude(connection, request.applicationPublicId));
     case "import":
       return withConnection((connection) => importJob(connection, request.page));
     case "answers":

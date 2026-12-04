@@ -1,6 +1,6 @@
 import { MAX_BOOST_STEPS, needsBoost } from "../../../features/extension/match";
-import { ask } from "../shared/messages";
-import type { BoostReply, FillData, MatchSummary } from "../shared/types";
+import type { FillData, MatchSummary } from "../shared/types";
+import { requestBoost } from "./boost";
 import { reloadData } from "./fill-data";
 import type { Linked, Progress } from "./link-job";
 
@@ -29,8 +29,9 @@ export async function improveResume(linked: Linked, progress: Progress): Promise
   for (let step = 0; step < MAX_BOOST_STEPS; step++) {
     progress(describeStep(after));
 
-    const reply = await ask<BoostReply>({ type: "boost", applicationPublicId: application.publicId });
-    const result: BoostReply = reply.ok ? reply.value : { ok: false, limited: false, message: reply.message };
+    const { result, note } = await requestBoost(application.publicId);
+
+    if (note && !notes.includes(note)) notes.push(note);
 
     if (!result.ok) {
       notes.push(result.limited ? LIMIT_NOTE : result.message);

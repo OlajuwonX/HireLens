@@ -67,6 +67,14 @@ export type AnalysisOutcome =
       message: string;
     };
 
+const METERED_USAGE = { reserve: reserveUsage, complete: completeUsage, fail: failUsage };
+
+const UNMETERED_USAGE: typeof METERED_USAGE = {
+  reserve: async () => ({ ok: true, reservationId: "" }),
+  complete: async () => undefined,
+  fail: async () => undefined,
+};
+
 async function settleUsage(work: Promise<unknown>, stage: string) {
   try {
     await work;
@@ -80,7 +88,7 @@ async function settleUsage(work: Promise<unknown>, stage: string) {
 
 const PREVIOUS_PASS_GAP_LIMIT = 12;
 
-function describePreviousPass(previous: StoredApplicationIntelligence | null) {
+export function describePreviousPass(previous: StoredApplicationIntelligence | null) {
   if (!previous) {
     return null;
   }
@@ -126,6 +134,7 @@ export async function analyzeApplication(input: {
   regenerate?: boolean;
   provider?: ApplicationIntelligenceProvider;
   storageProvider?: StorageProvider;
+  unmetered?: boolean;
 }): Promise<AnalysisOutcome> {
   const action = input.regenerate
     ? ("APPLICATION_REGENERATE" as const)
@@ -231,7 +240,8 @@ export async function analyzeApplication(input: {
     analysisId: pending.id,
   });
 
-  const reservation = await reserveUsage({ userId: input.userId, action });
+  const usage = input.unmetered ? UNMETERED_USAGE : METERED_USAGE;
+  const reservation = await usage.reserve({ userId: input.userId, action });
 
   if (!reservation.ok) {
     await markAnalysisFailed({
@@ -317,7 +327,7 @@ export async function analyzeApplication(input: {
     });
 
     await settleUsage(
-      failUsage({
+      usage.fail({
         userId: input.userId,
         reservationId: reservation.reservationId,
         action,
@@ -364,7 +374,7 @@ export async function analyzeApplication(input: {
       throw new Error("The analysis row could not be written");
     }
 
-    await completeUsage({
+    await usage.complete({
       userId: input.userId,
       reservationId: reservation.reservationId,
       action,
@@ -394,7 +404,7 @@ export async function analyzeApplication(input: {
     });
 
     await settleUsage(
-      failUsage({
+      usage.fail({
         userId: input.userId,
         reservationId: reservation.reservationId,
         action,

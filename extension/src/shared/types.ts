@@ -62,6 +62,7 @@ export type Request =
   | { type: "pdf"; path: string }
   | { type: "applied"; applicationPublicId: string }
   | { type: "boost"; applicationPublicId: string }
+  | { type: "claude-boost"; applicationPublicId: string }
   | { type: "import"; page: PageJob }
   | { type: "answers"; body: AnswersBody }
   | { type: "claude-answers"; body: AnswersBody }

@@ -1,6 +1,6 @@
 import type { FormField } from "../../../local-worker/src/execution/fields";
-import { ask } from "../shared/messages";
-import type { BoostReply, FillData } from "../shared/types";
+import type { FillData } from "../shared/types";
+import { requestBoost } from "./boost";
 import { reloadData } from "./fill-data";
 import type { Linked, Progress } from "./link-job";
 
@@ -17,8 +17,8 @@ export async function ensureCoverLetter(fill: FillData, fields: FormField[], pro
 
   progress("Writing your cover letter for this job...");
 
-  const reply = await ask<BoostReply>({ type: "boost", applicationPublicId: fill.application.publicId });
-  const result: BoostReply = reply.ok ? reply.value : { ok: false, limited: false, message: reply.message };
+  const { result, note } = await requestBoost(fill.application.publicId);
+  const notes = note ? [note] : [];
 
-  return result.ok ? { fill: await reloadData(), notes: [] } : { fill, notes: [`No cover letter was written: ${result.message}`] };
+  return result.ok ? { fill: await reloadData(), notes } : { fill, notes: [...notes, `No cover letter was written: ${result.message}`] };
 }

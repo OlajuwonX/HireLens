@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 
-const TIMEOUT_MS = 150_000;
-const MAX_OUTPUT = 200_000;
+const TIMEOUT_MS = 240_000;
+const MAX_OUTPUT = 400_000;
 
 export function claudeArguments(path: string) {
   const empty = /\.cmd$/i.test(path) ? '""' : "";

@@ -8,6 +8,7 @@ export type FillData = {
   coverLetter: string | null;
 };
 
+const AUTOFILL_UPLOAD = /\b(autofill|auto-fill|auto fill|import|parse)\b/i;
 const SENSITIVE = /\b(gender|sex|pronoun|race|ethnic|hispanic|latino|veteran|disabilit|sexual orientation|transgender|age)\b/i;
 const yesNo = (value: boolean | null) => (value === null ? null : value ? "Yes" : "No");
 
@@ -43,7 +44,7 @@ function salary(candidate: Candidate) {
 
 function valueFor(field: FormField, data: FillData): Omit<Fill, "field"> | null {
   if (field.kind === "file") {
-    return /\b(resume|cv)\b/i.test(field.label) ? { value: RESUME_FILE, source: "resume" } : null;
+    return /\b(resume|cv)\b/i.test(field.label) && !AUTOFILL_UPLOAD.test(field.label) ? { value: RESUME_FILE, source: "resume" } : null;
   }
 
   if (/\bcover letter\b/i.test(field.label)) {
@@ -61,6 +62,14 @@ function valueFor(field: FormField, data: FillData): Omit<Fill, "field"> | null 
   const answer = findAnswer(field.label, data.answers);
 
   return answer ? { value: answer, source: "answer" } : null;
+}
+
+export function isAutofillUpload(label: string) {
+  return AUTOFILL_UPLOAD.test(label);
+}
+
+export function isSensitive(label: string) {
+  return SENSITIVE.test(label);
 }
 
 export function isProfileOrSensitive(label: string) {
