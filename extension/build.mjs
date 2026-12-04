@@ -24,7 +24,7 @@ await build({
 
 await cp("static", "dist", { recursive: true });
 
-await rm("helper-dist", { recursive: true, force: true });
+await mkdir("helper-dist", { recursive: true });
 
 await build({
   entryPoints: { host: "src/helper/host-main.ts", install: "src/helper/install.ts" },
